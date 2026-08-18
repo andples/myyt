@@ -42,3 +42,51 @@ body.ytdc-enabled.ytdc-watch-mode #player-container-outer,
 body.ytdc-enabled.ytdc-watch-mode #player-container-inner {
   max-height: calc(100vh - 56px);
 }
+
+/* Put the upload-time text on the same line as the channel name, opposite
+   ends of the row (channel name left, time right). rules.js's
+   "feed-view-count" rule hides the view-count span so only the "• time"
+   remainder is left in that row. Two generations of YouTube's feed markup
+   are covered; each is best-effort and quietly falls back to the normal
+   stacked layout if YouTube's structure changes further. */
+
+/* New markup (yt-lockup-metadata-view-model / ytLockupViewModel*,
+   confirmed against user-supplied DOM 2026-08-19): the channel-name row and
+   the views/time row are two sibling .ytContentMetadataViewModelMetadataRow
+   divs inside yt-content-metadata-view-model — laying that parent out as a
+   row with space-between pushes them to opposite ends of the same line. */
+body.ytdc-enabled.ytdc-feed-mode yt-content-metadata-view-model {
+  display: flex !important;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: baseline;
+  width: 100%;
+}
+
+/* Older markup: #byline-container (channel name) and #metadata-line
+   (views/time) are siblings of #metadata. */
+body.ytdc-enabled.ytdc-feed-mode #metadata.ytd-video-meta-block {
+  display: flex;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+body.ytdc-enabled.ytdc-feed-mode #metadata.ytd-video-meta-block #byline-container,
+body.ytdc-enabled.ytdc-feed-mode #metadata.ytd-video-meta-block #metadata-line {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+/* Leftover empty gutter/divider left behind where a thumbnail used to be. */
+body.ytdc-enabled.ytdc-feed-mode ytd-rich-item-renderer #dismissible,
+body.ytdc-enabled.ytdc-feed-mode ytd-video-renderer #dismissible {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+body.ytdc-enabled.ytdc-feed-mode ytd-rich-grid-media,
+body.ytdc-enabled.ytdc-feed-mode ytd-thumbnail {
+  min-height: 0 !important;
+  height: auto !important;
+}

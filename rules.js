@@ -33,6 +33,18 @@ const YTDC_RULES = [
     selectors: ["ytd-feed-filter-chip-bar-renderer", "#chips-wrapper"],
   },
   {
+    // Confirmed against actual YouTube markup (user-supplied 2026-08-19):
+    // #frosted-glass is a decorative blur backdrop behind the masthead,
+    // sized/positioned assuming the chips bar above is still present. Since
+    // "chips-bar" hides that row, frosted-glass's height no longer matches
+    // and it overlaps the first row of feed items. It's purely cosmetic, so
+    // hiding it outright removes the overlap with no functional loss.
+    id: "frosted-glass-backdrop",
+    label: "Masthead frosted-glass blur backdrop (overlaps feed content once the chips bar it's sized for is hidden)",
+    scope: "feed",
+    selectors: ["#frosted-glass"],
+  },
+  {
     id: "related-videos",
     label: "Related videos sidebar",
     scope: "watch",
@@ -95,6 +107,26 @@ const YTDC_RULES = [
     ],
   },
   {
+    // Confirmed against actual YouTube markup (user-supplied 2026-08-19):
+    // a playlist/Mix/radio feed item is a normal ytd-rich-item-renderer
+    // whose thumbnail link carries a "list=" query param (radio mixes
+    // additionally have "start_radio=1" and a "Now playing" badge). Feed
+    // should render only single videos, so anything with "list=" in its
+    // link is a playlist and gets hidden, plus the dedicated
+    // playlist/radio renderer components for older markup.
+    id: "feed-playlists",
+    label: "Playlists, Mixes, and radio entries on the feed",
+    scope: "feed",
+    selectors: [
+      "ytd-rich-item-renderer:has(a[href*='&list='])",
+      "ytd-video-renderer:has(a[href*='&list='])",
+      "ytd-playlist-renderer",
+      "ytd-radio-renderer",
+      "ytd-compact-playlist-renderer",
+      "ytd-compact-radio-renderer",
+    ],
+  },
+  {
     id: "shorts",
     label: "YouTube Shorts (shelves, nav entry, tiles, watch page)",
     scope: "global",
@@ -116,6 +148,103 @@ const YTDC_RULES = [
     label: "Invisible ripple/touch-feedback overlay shapes left behind by hidden buttons",
     scope: "global",
     selectors: ["yt-touch-feedback-shape"],
+  },
+  {
+    id: "feed-hover-preview",
+    label: "Autoplay hover-preview 'shell' that pops up over a feed item while scrolling/hovering",
+    scope: "feed",
+    selectors: [
+      "ytd-video-preview",
+      "#preview",
+      "#mouseover-overlay",
+      "ytd-moving-thumbnail-renderer",
+    ],
+  },
+  {
+    id: "feed-live-badges",
+    label: "'LIVE' badges on feed items",
+    scope: "feed",
+    selectors: [
+      "ytd-thumbnail-overlay-time-status-renderer[overlay-style='LIVE']",
+      ".badge-style-type-live-now",
+    ],
+  },
+  {
+    // Two generations of YouTube's feed markup are covered here: the older
+    // ytd-video-meta-block/ytd-channel-name structure, and the newer
+    // yt-lockup-metadata-view-model / ytLockupViewModel* structure
+    // (confirmed against user-supplied DOM 2026-08-19).
+    id: "feed-icons",
+    label: "Channel avatar, verified checkmark, and other icons in feed item metadata (text stays)",
+    scope: "feed",
+    selectors: [
+      "ytd-rich-item-renderer #avatar-link",
+      "ytd-rich-item-renderer ytd-channel-name yt-icon",
+      "ytd-rich-item-renderer badge-shape",
+      "ytd-video-renderer #avatar-link",
+      "ytd-video-renderer ytd-channel-name yt-icon",
+      "ytd-video-renderer badge-shape",
+      ".ytLockupMetadataViewModelAvatar",
+      "yt-decorated-avatar-view-model",
+    ],
+  },
+  {
+    // Fixed: the old-markup view-count <span> is not actually the first
+    // *child* of #metadata-line (a hidden badge/separator precede it), so
+    // ":first-child" never matched. ":first-of-type" matches the first
+    // span.inline-metadata-item specifically, skipping those non-span
+    // siblings, which is what actually selects "25K views" and not
+    // "8 hours ago".
+    // New-markup case (confirmed against user-supplied DOM 2026-08-19):
+    // views/time live in the *second* .ytContentMetadataViewModelMetadataRow
+    // (the first row is just the channel name), and there the view-count
+    // span genuinely is that row's first child.
+    id: "feed-view-count",
+    label: "View count text on feed items (upload time is kept, see styles.css for folding it onto the channel-name line)",
+    scope: "feed",
+    selectors: [
+      "#metadata-line span.inline-metadata-item:first-of-type",
+      "ytd-video-meta-block #metadata-line span.inline-metadata-item:first-of-type",
+      ".ytContentMetadataViewModelMetadataRow:nth-of-type(2) span:first-child",
+    ],
+  },
+  {
+    // TODO: this is a blanket hide for now. Should become a toggleable
+    // per-feature setting (like the overall on/off toggle in popup.js) once
+    // the popup UI grows beyond a single switch, since some users may want
+    // quick access to "not interested" / "don't recommend" from this menu.
+    id: "feed-item-menu-button",
+    label: "'...' / 'More actions' overflow menu button on feed items",
+    scope: "feed",
+    selectors: [
+      "ytd-rich-item-renderer ytd-menu-renderer",
+      "ytd-video-renderer ytd-menu-renderer",
+      "button[aria-label='Action menu']",
+      ".ytLockupMetadataViewModelMenuButton",
+      "button[aria-label='More actions']",
+    ],
+  },
+  {
+    // Confirmed against actual YouTube markup (user-supplied 2026-08-19):
+    // the "Explore more topics" shelf is a ytd-chips-shelf-with-video-shelf-renderer.
+    // Older guesses kept as fallbacks in case YouTube also renders this via
+    // one of those older shelf components elsewhere.
+    id: "explore-topics-shelf",
+    label: "'Explore more topics' chip shelf on the feed",
+    scope: "feed",
+    selectors: [
+      "ytd-chips-shelf-with-video-shelf-renderer",
+      "ytd-horizontal-card-list-renderer",
+      "ytd-rich-section-renderer:has(ytd-horizontal-card-list-renderer)",
+    ],
+  },
+  {
+    // Confirmed against actual YouTube markup (user-supplied): the
+    // "What did you think of this video?" rating survey.
+    id: "inline-survey-popup",
+    label: "'What did you think of this video?' rating survey popup",
+    scope: "global",
+    selectors: ["ytd-inline-survey-renderer"],
   },
 ];
 
