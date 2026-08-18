@@ -1,0 +1,18 @@
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+
+# If you ever add a build step / node tooling later
+node_modules/
+dist/
+*.log
+
+# Packed extension files (don't commit built zips/crx)
+*.zip
+*.crx
+*.pem

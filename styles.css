@@ -1,0 +1,44 @@
+/* Layout fixes that go alongside the hide-rules generated from rules.js
+   (see content.js). These are structural/cosmetic, not "does this element
+   still exist" checks, so they stay as static CSS. Every selector here is
+   scoped under body.ytdc-enabled and is safe to silently no-op if YouTube
+   renames the underlying component. */
+
+/* Safety net: never allow a horizontal scrollbar, regardless of what
+   caused it (removed sidebar/thumbnails changing computed widths, etc). */
+html.ytdc-enabled,
+body.ytdc-enabled {
+  overflow-x: hidden !important;
+}
+
+/* Reclaim the space left by the hidden left sidebar. */
+body.ytdc-enabled #page-manager.style-scope.ytd-app {
+  margin-left: 0 !important;
+}
+
+/* Reclaim the space left by the hidden related-videos rail on watch pages. */
+body.ytdc-enabled.ytdc-watch-mode #primary.style-scope.ytd-watch-flexy,
+body.ytdc-enabled.ytdc-watch-mode #columns.style-scope.ytd-watch-flexy {
+  max-width: 100% !important;
+  width: 100% !important;
+  margin: 0 !important;
+}
+
+body.ytdc-enabled.ytdc-watch-mode #page-manager,
+body.ytdc-enabled.ytdc-watch-mode ytd-watch-flexy[flexy] #columns {
+  max-width: 100vw;
+}
+
+/* Video fills the viewport height under the masthead by default; only the
+   title/channel/comments area below it scrolls.
+   Only the outer wrapper is constrained here — #movie_player and its
+   internal children are sized by YouTube's own player JS (via
+   ResizeObserver) using inline styles, and overriding those directly
+   fights that logic, producing squashed controls and stray letterboxing.
+   Constraining the wrapper's height is enough: the player resizes itself
+   to fit it. */
+body.ytdc-enabled.ytdc-watch-mode #player.style-scope.ytd-watch-flexy,
+body.ytdc-enabled.ytdc-watch-mode #player-container-outer,
+body.ytdc-enabled.ytdc-watch-mode #player-container-inner {
+  max-height: calc(100vh - 56px);
+}
