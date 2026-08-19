@@ -58,8 +58,9 @@ body.ytdc-enabled.ytdc-watch-mode #player-container-inner {
 body.ytdc-enabled.ytdc-feed-mode yt-content-metadata-view-model {
   display: flex !important;
   flex-direction: row;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: baseline;
+  gap: 0.4em;
   width: 100%;
 }
 
@@ -68,8 +69,9 @@ body.ytdc-enabled.ytdc-feed-mode yt-content-metadata-view-model {
 body.ytdc-enabled.ytdc-feed-mode #metadata.ytd-video-meta-block {
   display: flex;
   flex-direction: row;
-  justify-content: space-between;
+  justify-content: flex-start;
   align-items: baseline;
+  gap: 0.4em;
 }
 
 body.ytdc-enabled.ytdc-feed-mode #metadata.ytd-video-meta-block #byline-container,
@@ -89,4 +91,16 @@ body.ytdc-enabled.ytdc-feed-mode ytd-rich-grid-media,
 body.ytdc-enabled.ytdc-feed-mode ytd-thumbnail {
   min-height: 0 !important;
   height: auto !important;
+}
+
+/* YouTube pre-groups feed items into fixed-size ytd-rich-grid-row wrappers
+   (e.g. 3-4 tiles each) rather than a single flowing grid. When a tile
+   inside one of those rows is hidden (shorts, playlists, promo shelves,
+   etc.), the row keeps its slot blank instead of the grid reflowing to
+   fill it, leaving the gaps seen while scrolling the feed. Collapsing the
+   row wrapper with display:contents removes it from the layout tree so its
+   children become direct participants in the real grid container above it,
+   letting that grid's own auto-flow close the gaps left by hidden tiles. */
+body.ytdc-enabled.ytdc-feed-mode ytd-rich-grid-row {
+  display: contents !important;
 }

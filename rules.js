@@ -246,6 +246,30 @@ const YTDC_RULES = [
     scope: "global",
     selectors: ["ytd-inline-survey-renderer"],
   },
+  {
+    // Confirmed against actual YouTube markup (user-supplied 2026-08-19):
+    // ytd-brand-video-shelf-renderer is reused for multiple promos, e.g.
+    // "Listen in the background with YouTube Premium" and "Get more from
+    // memberships".
+    id: "premium-promo-shelf",
+    label: "YouTube Premium/memberships promo shelf on the feed",
+    scope: "feed",
+    selectors: ["ytd-brand-video-shelf-renderer"],
+  },
+  {
+    // Confirmed against actual YouTube markup (user-supplied 2026-08-19):
+    // ytd-ghost-grid-renderer is YouTube's own loading-skeleton grid,
+    // rendered while new rows of feed items are still loading in. It's
+    // supposed to disappear once real content replaces it, but it was
+    // observed lingering/overlapping with loaded items while scrolling
+    // (visible as gray placeholder bars over real video titles) — a
+    // jarring "ghost thumbnail" flicker. Hiding it outright is safe: it
+    // carries no real content, just placeholder shapes.
+    id: "ghost-grid-skeleton",
+    label: "Loading-skeleton placeholder grid that can linger over real feed items while scrolling",
+    scope: "feed",
+    selectors: ["ytd-ghost-grid-renderer"],
+  },
 ];
 
 if (typeof module !== "undefined" && module.exports) {
