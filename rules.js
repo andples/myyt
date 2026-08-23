@@ -13,14 +13,25 @@
  *   "global" - applies everywhere the extension is enabled
  *   "feed"   - only on the home feed / subscriptions feed
  *   "watch"  - only on a video watch page
+ *   "search" - only on the search results page
+ *   Can also be an array of the above (e.g. ["feed", "search"]) when a rule
+ *   applies to more than one but not all page types.
  *
  * generic (optional, default false):
  *   Marks a rule as a structural catch-all (matches by shape, e.g. "not a
  *   plain video card", rather than by naming a specific component) instead
- *   of a targeted fix for one named offender. A future popup UI listing
- *   what's blocked should group these separately/last, since "id" and
- *   "label" here describe a category of interloper rather than one
- *   specific known one.
+ *   of a targeted fix for one named offender. The popup UI groups these
+ *   separately/last, since "id" and "label" here describe a category of
+ *   interloper rather than one specific known one.
+ *
+ * subsumedBy (optional):
+ *   Array of rule ids of *other* rules whose selectors already structurally
+ *   cover this one (typically a "generic" catch-all). When one of those is
+ *   enabled, toggling this rule back on has no visible effect, because the
+ *   catch-all hides the same element by shape rather than by name. The
+ *   popup surfaces this as a note next to the toggle instead of leaving it
+ *   silently inert. This is informational only — it does not change what
+ *   CSS gets generated.
  */
 const YTDC_RULES = [
   {
@@ -35,22 +46,17 @@ const YTDC_RULES = [
     ],
   },
   {
+    // Confirmed against actual YouTube markup (user-supplied 2026-08-19):
+    // #frosted-glass is a decorative blur backdrop behind the masthead,
+    // sized/positioned assuming the chips bar above it is present. Hiding
+    // the chips bar without also hiding frosted-glass makes it overlap the
+    // first row of feed items, so the two are merged into a single toggle
+    // rather than exposed separately — there's no useful state where you'd
+    // want exactly one of them hidden.
     id: "chips-bar",
     label: "Category filter chips row on the feed",
     scope: "feed",
-    selectors: ["ytd-feed-filter-chip-bar-renderer", "#chips-wrapper"],
-  },
-  {
-    // Confirmed against actual YouTube markup (user-supplied 2026-08-19):
-    // #frosted-glass is a decorative blur backdrop behind the masthead,
-    // sized/positioned assuming the chips bar above is still present. Since
-    // "chips-bar" hides that row, frosted-glass's height no longer matches
-    // and it overlaps the first row of feed items. It's purely cosmetic, so
-    // hiding it outright removes the overlap with no functional loss.
-    id: "frosted-glass-backdrop",
-    label: "Masthead frosted-glass blur backdrop (overlaps feed content once the chips bar it's sized for is hidden)",
-    scope: "feed",
-    selectors: ["#frosted-glass"],
+    selectors: ["ytd-feed-filter-chip-bar-renderer", "#chips-wrapper", "#frosted-glass"],
   },
   {
     id: "related-videos",
@@ -98,8 +104,8 @@ const YTDC_RULES = [
   },
   {
     id: "feed-thumbnails",
-    label: "Video thumbnail images on the feed",
-    scope: "feed",
+    label: "Video thumbnail images on the feed and search results",
+    scope: ["feed", "search"],
     selectors: [
       "ytd-thumbnail",
       "yt-thumbnail-view-model",
@@ -123,8 +129,8 @@ const YTDC_RULES = [
     // link is a playlist and gets hidden, plus the dedicated
     // playlist/radio renderer components for older markup.
     id: "feed-playlists",
-    label: "Playlists, Mixes, and radio entries on the feed",
-    scope: "feed",
+    label: "Playlists, Mixes, and radio entries on the feed and search results",
+    scope: ["feed", "search"],
     selectors: [
       "ytd-rich-item-renderer:has(a[href*='&list='])",
       "ytd-video-renderer:has(a[href*='&list='])",
@@ -138,6 +144,12 @@ const YTDC_RULES = [
     id: "shorts",
     label: "YouTube Shorts (shelves, nav entry, tiles, watch page)",
     scope: "global",
+    // The sidebar nav entry and the /shorts player page are only hidden by
+    // this rule. But a Shorts tile sitting in the feed/search results grid
+    // has no "/watch" link, so it also matches the generic catch-alls below
+    // by shape — turning this rule off does not bring those grid tiles back
+    // while a catch-all is on.
+    subsumedBy: ["feed-non-standard-entries", "search-non-standard-entries"],
     selectors: [
       "ytd-reel-shelf-renderer",
       "ytd-rich-shelf-renderer[is-shorts]",
@@ -159,8 +171,8 @@ const YTDC_RULES = [
   },
   {
     id: "feed-hover-preview",
-    label: "Autoplay hover-preview 'shell' that pops up over a feed item while scrolling/hovering",
-    scope: "feed",
+    label: "Autoplay hover-preview 'shell' that pops up over a feed/search item while scrolling/hovering",
+    scope: ["feed", "search"],
     selectors: [
       "ytd-video-preview",
       "#preview",
@@ -170,8 +182,8 @@ const YTDC_RULES = [
   },
   {
     id: "feed-live-badges",
-    label: "'LIVE' badges on feed items",
-    scope: "feed",
+    label: "'LIVE' badges on feed and search result items",
+    scope: ["feed", "search"],
     selectors: [
       "ytd-thumbnail-overlay-time-status-renderer[overlay-style='LIVE']",
       ".badge-style-type-live-now",
@@ -183,8 +195,8 @@ const YTDC_RULES = [
     // yt-lockup-metadata-view-model / ytLockupViewModel* structure
     // (confirmed against user-supplied DOM 2026-08-19).
     id: "feed-icons",
-    label: "Channel avatar, verified checkmark, and other icons in feed item metadata (text stays)",
-    scope: "feed",
+    label: "Channel avatar, verified checkmark, and other icons in feed/search item metadata (text stays)",
+    scope: ["feed", "search"],
     selectors: [
       "ytd-rich-item-renderer #avatar-link",
       "ytd-rich-item-renderer ytd-channel-name yt-icon",
@@ -208,8 +220,8 @@ const YTDC_RULES = [
     // (the first row is just the channel name), and there the view-count
     // span genuinely is that row's first child.
     id: "feed-view-count",
-    label: "View count text on feed items (upload time is kept, see styles.css for folding it onto the channel-name line)",
-    scope: "feed",
+    label: "View count text on feed/search items (upload time is kept, see styles.css for folding it onto the channel-name line)",
+    scope: ["feed", "search"],
     selectors: [
       "#metadata-line span.inline-metadata-item:first-of-type",
       "ytd-video-meta-block #metadata-line span.inline-metadata-item:first-of-type",
@@ -222,8 +234,8 @@ const YTDC_RULES = [
     // the popup UI grows beyond a single switch, since some users may want
     // quick access to "not interested" / "don't recommend" from this menu.
     id: "feed-item-menu-button",
-    label: "'...' / 'More actions' overflow menu button on feed items",
-    scope: "feed",
+    label: "'...' / 'More actions' overflow menu button on feed/search items",
+    scope: ["feed", "search"],
     selectors: [
       "ytd-rich-item-renderer ytd-menu-renderer",
       "ytd-video-renderer ytd-menu-renderer",
@@ -240,6 +252,9 @@ const YTDC_RULES = [
     id: "explore-topics-shelf",
     label: "'Explore more topics' chip shelf on the feed",
     scope: "feed",
+    // Wrapped in a ytd-rich-section-renderer, which the feed catch-all
+    // already hides by shape.
+    subsumedBy: ["feed-non-standard-entries"],
     selectors: [
       "ytd-chips-shelf-with-video-shelf-renderer",
       "ytd-horizontal-card-list-renderer",
@@ -262,6 +277,9 @@ const YTDC_RULES = [
     id: "premium-promo-shelf",
     label: "YouTube Premium/memberships promo shelf on the feed",
     scope: "feed",
+    // Wrapped in a ytd-rich-section-renderer, which the feed catch-all
+    // already hides by shape.
+    subsumedBy: ["feed-non-standard-entries"],
     selectors: ["ytd-brand-video-shelf-renderer"],
   },
   {
@@ -274,6 +292,9 @@ const YTDC_RULES = [
     id: "statement-banner-promo",
     label: "Full-width promo banner on the feed (e.g. Premium Lite offer)",
     scope: "feed",
+    // Also caught generically by the feed catch-all (see its own comment) —
+    // kept as a named rule only so it shows its own label in the popup.
+    subsumedBy: ["feed-non-standard-entries"],
     selectors: [
       "ytd-statement-banner-renderer",
       "ytd-rich-section-renderer:has(ytd-statement-banner-renderer)",
@@ -321,6 +342,24 @@ const YTDC_RULES = [
     selectors: [
       "ytd-rich-grid-renderer #contents.ytd-rich-grid-renderer > ytd-rich-section-renderer",
       "ytd-rich-grid-renderer #contents.ytd-rich-grid-renderer > ytd-rich-item-renderer:not(:has(a[href^='/watch']))",
+    ],
+  },
+  {
+    // Search-results counterpart to "feed-non-standard-entries" above, same
+    // rationale: every *actual video* result is a plain "ytd-video-renderer"
+    // sitting directly inside a "ytd-item-section-renderer"'s "#contents".
+    // Ads (ytd-promoted-sparkles-web-renderer, ytd-promoted-video-renderer,
+    // ytd-in-feed-ad-layout-renderer, ...), shelves ("People also search
+    // for", related searches, shorts shelves), channel results, and any
+    // other non-video result type YouTube injects are all wrapped in
+    // something other than a plain ytd-video-renderer, so hiding anything
+    // else at that level keeps the results list to actual videos only.
+    id: "search-non-standard-entries",
+    label: "Catch-all: anything on search results that isn't a plain video entry (ads, shelves, channel/playlist results, etc.)",
+    generic: true,
+    scope: "search",
+    selectors: [
+      "ytd-item-section-renderer #contents.ytd-item-section-renderer > *:not(ytd-video-renderer):not(ytd-continuation-item-renderer)",
     ],
   },
   {

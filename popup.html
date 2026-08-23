@@ -3,29 +3,66 @@
   <head>
     <meta charset="utf-8" />
     <style>
+      * {
+        box-sizing: border-box;
+      }
       body {
-        width: 200px;
+        width: 300px;
+        max-height: 520px;
         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-        padding: 14px;
         margin: 0;
+        color: #0f0f0f;
+      }
+      header {
+        padding: 12px 14px;
+        border-bottom: 1px solid #eee;
       }
       .row {
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: 10px;
       }
-      label {
+      header label {
         font-size: 14px;
-        font-weight: 500;
+        font-weight: 600;
       }
-      switch-toggle {
-        display: inline-block;
+      main {
+        max-height: 440px;
+        overflow-y: auto;
+        padding: 4px 0 8px;
+      }
+      main.disabled {
+        opacity: 0.45;
+        pointer-events: none;
+      }
+      .group-title {
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #888;
+        padding: 10px 14px 4px;
+      }
+      .rule-row {
+        padding: 5px 14px;
+      }
+      .rule-row label {
+        font-size: 12.5px;
+        line-height: 1.3;
+      }
+      .rule-note {
+        font-size: 10.5px;
+        color: #888;
+        margin-top: 2px;
+        line-height: 1.3;
       }
       .switch {
         position: relative;
         display: inline-block;
-        width: 40px;
-        height: 22px;
+        flex: 0 0 auto;
+        width: 34px;
+        height: 19px;
       }
       .switch input {
         opacity: 0;
@@ -38,13 +75,13 @@
         inset: 0;
         background-color: #ccc;
         transition: 0.15s;
-        border-radius: 22px;
+        border-radius: 19px;
       }
       .slider::before {
         position: absolute;
         content: "";
-        height: 16px;
-        width: 16px;
+        height: 13px;
+        width: 13px;
         left: 3px;
         bottom: 3px;
         background-color: white;
@@ -55,24 +92,33 @@
         background-color: #cc0000;
       }
       input:checked + .slider::before {
-        transform: translateX(18px);
+        transform: translateX(15px);
       }
-      p {
-        margin: 8px 0 0;
-        font-size: 11px;
-        color: #666;
+      header .switch {
+        width: 40px;
+        height: 22px;
+      }
+      header .slider::before {
+        height: 16px;
+        width: 16px;
+      }
+      header input:checked + .slider::before {
+        transform: translateX(18px);
       }
     </style>
   </head>
   <body>
-    <div class="row">
-      <label for="toggle">Declutter</label>
-      <label class="switch">
-        <input type="checkbox" id="toggle" />
-        <span class="slider"></span>
-      </label>
-    </div>
-    <p>Hides feed thumbnails and the related videos sidebar.</p>
+    <header>
+      <div class="row">
+        <label for="master-toggle">Declutter</label>
+        <label class="switch">
+          <input type="checkbox" id="master-toggle" />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </header>
+    <main id="rule-list"></main>
+    <script src="rules.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>
