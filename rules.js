@@ -13,6 +13,14 @@
  *   "global" - applies everywhere the extension is enabled
  *   "feed"   - only on the home feed / subscriptions feed
  *   "watch"  - only on a video watch page
+ *
+ * generic (optional, default false):
+ *   Marks a rule as a structural catch-all (matches by shape, e.g. "not a
+ *   plain video card", rather than by naming a specific component) instead
+ *   of a targeted fix for one named offender. A future popup UI listing
+ *   what's blocked should group these separately/last, since "id" and
+ *   "label" here describe a category of interloper rather than one
+ *   specific known one.
  */
 const YTDC_RULES = [
   {
@@ -255,6 +263,65 @@ const YTDC_RULES = [
     label: "YouTube Premium/memberships promo shelf on the feed",
     scope: "feed",
     selectors: ["ytd-brand-video-shelf-renderer"],
+  },
+  {
+    // Confirmed against actual YouTube markup (user-supplied 2026-08-23):
+    // large "statement banner" promo (e.g. "Enjoy a month of Premium Lite
+    // – on us") rendered as a full-width ytd-rich-section-renderer at the
+    // top of the feed. Also caught generically by "feed-non-standard-entries"
+    // below; kept as its own named rule so it shows up under its own label
+    // rather than the generic one.
+    id: "statement-banner-promo",
+    label: "Full-width promo banner on the feed (e.g. Premium Lite offer)",
+    scope: "feed",
+    selectors: [
+      "ytd-statement-banner-renderer",
+      "ytd-rich-section-renderer:has(ytd-statement-banner-renderer)",
+    ],
+  },
+  {
+    // THE CATCH-ALL / SAFETY NET.
+    //
+    // Every rule above this one targets one specific kind of interloper
+    // (a promo shelf, a survey popup, a loading skeleton, ...) that someone
+    // had to notice, inspect, and add by hand. YouTube adds new shelf/promo
+    // component types faster than that whack-a-mole loop can keep up, and
+    // each one slips through until it's individually caught.
+    //
+    // The home/subscriptions feed grid (ytd-rich-grid-renderer) has a
+    // reliable shape: every *actual video* on the feed is rendered as
+    // "ytd-rich-item-renderer" directly inside the grid's "#contents"
+    // container, and that item's card links to a real "/watch" URL.
+    // Everything else that YouTube injects at that same top level —
+    // full-bleed banners, "explore topics" chip shelves, brand/membership
+    // promo shelves, in-feed ads, surveys, continuation skeletons that
+    // failed to clean themselves up, and whatever YouTube ships next — is
+    // wrapped in something other than a plain video-carrying
+    // ytd-rich-item-renderer.
+    //
+    // So instead of only hiding known offenders by name, this rule hides
+    // *anything* sitting at that top level that does NOT look like a
+    // regular video entry:
+    //   - any "ytd-rich-section-renderer" (YouTube's generic wrapper for
+    //     shelves/banners/interstitials of all kinds — never a single video)
+    //   - any "ytd-rich-item-renderer" whose card has no "/watch" link at all
+    //     (an ad slot, a promo tile, or a shelf misrendered as an item)
+    // "ytd-continuation-item-renderer" (the infinite-scroll loading
+    // trigger) is explicitly excluded so pagination keeps working.
+    //
+    // This is intentionally broad and is meant to run ALONGSIDE the named
+    // rules above, not replace them: named rules stay so each one gets its
+    // own human-readable label (useful for a future popup UI that lists
+    // what's being blocked and lets someone re-enable a specific category);
+    // this rule is the fallback for whatever hasn't been named yet.
+    id: "feed-non-standard-entries",
+    label: "Catch-all: anything on the feed that isn't a plain video entry (safety net for new/unrecognized promos, shelves, and ads)",
+    generic: true,
+    scope: "feed",
+    selectors: [
+      "ytd-rich-grid-renderer #contents.ytd-rich-grid-renderer > ytd-rich-section-renderer",
+      "ytd-rich-grid-renderer #contents.ytd-rich-grid-renderer > ytd-rich-item-renderer:not(:has(a[href^='/watch']))",
+    ],
   },
   {
     // Confirmed against actual YouTube markup (user-supplied 2026-08-19):
