@@ -24,6 +24,24 @@
  *   separately/last, since "id" and "label" here describe a category of
  *   interloper rather than one specific known one.
  *
+ * defaultOff (optional, default false):
+ *   Every other rule here is on by default and the user opts *out* of it
+ *   (stored as an id in "ytdcDisabledRules"). A defaultOff rule inverts that:
+ *   it does nothing until the user explicitly turns it on (stored as an id in
+ *   "ytdcEnabledRules"). Used for opinionated filters that remove real content
+ *   rather than clutter, which shouldn't be imposed on someone who just
+ *   installed the extension.
+ *
+ * js (optional, default false):
+ *   Marks a rule that can't be expressed as static CSS and is implemented by
+ *   hand in content.js instead. Such a rule carries no "selectors"; the CSS
+ *   generator skips it entirely, and the staleness check ignores it (there
+ *   are no selectors to go stale). content.js keys off the rule id.
+ *
+ * note (optional):
+ *   Extra explanatory line shown under the toggle in the popup, for rules
+ *   whose behavior isn't obvious from the label alone.
+ *
  * subsumedBy (optional):
  *   Array of rule ids of *other* rules whose selectors already structurally
  *   cover this one (typically a "generic" catch-all). When one of those is
@@ -215,17 +233,24 @@ const YTDC_RULES = [
     // span.inline-metadata-item specifically, skipping those non-span
     // siblings, which is what actually selects "25K views" and not
     // "8 hours ago".
-    // New-markup case (confirmed against user-supplied DOM 2026-08-19):
-    // views/time live in the *second* .ytContentMetadataViewModelMetadataRow
-    // (the first row is just the channel name), and there the view-count
-    // span genuinely is that row's first child.
+    //
+    // New markup is matched semantically rather than positionally
+    // (confirmed against user-supplied DOM 2026-08-23): within a metadata
+    // row, YouTube gives the *timestamp* span an aria-label ("4 years ago")
+    // for screen readers but leaves the view-count span with only
+    // role="text". So "role=text without aria-label" picks out the view
+    // count wherever it sits. The previous ":nth-of-type(2) span:first-child"
+    // depended on views/time being the second row and on nothing preceding
+    // the count — it broke on rows that carry a badge, and missed live
+    // items ("134K watching"), which render as a *single* row and so were
+    // never the second one.
     id: "feed-view-count",
     label: "View count text on feed/search items (upload time is kept, see styles.css for folding it onto the channel-name line)",
     scope: ["feed", "search"],
     selectors: [
       "#metadata-line span.inline-metadata-item:first-of-type",
       "ytd-video-meta-block #metadata-line span.inline-metadata-item:first-of-type",
-      ".ytContentMetadataViewModelMetadataRow:nth-of-type(2) span:first-child",
+      ".ytContentMetadataViewModelMetadataRow span[role='text']:not([aria-label]):not(:has(a))",
     ],
   },
   {
@@ -376,8 +401,80 @@ const YTDC_RULES = [
     scope: "feed",
     selectors: ["ytd-ghost-grid-renderer"],
   },
+  {
+    // "Only show videos from channels I'm subscribed to" — implemented by
+    // sending you to the page YouTube already builds for exactly that,
+    // rather than by filtering the algorithmic home feed.
+    //
+    // The rejected alternative was reconstructing the subscription list by
+    // scraping the guide sidebar and hiding feed items whose channel wasn't
+    // in it. That needed a MutationObserver over the whole document, broke
+    // on multi-creator collabs (their lockup has no channel link anywhere —
+    // the channel line is plain text, confirmed against user-supplied DOM
+    // 2026-08-23), and silently misread the list when the guide markup
+    // shifted. /feed/subscriptions is the same data, exact, and free.
+    //
+    // Every other rule still applies there: isFeedPage() counts both "/"
+    // and "/feed/subscriptions" as feed scope.
+    id: "home-redirect-subscriptions",
+    label: "Open Subscriptions instead of the home feed",
+    note: "Redirects youtube.com to your Subscriptions feed, so the algorithmic home grid never loads.",
+    scope: "global",
+    defaultOff: true,
+    js: true,
+  },
 ];
 
+const YTDC_SUBSCRIPTIONS_PATH = "/feed/subscriptions";
+
+function ytdcScopePrefix(scope) {
+  switch (scope) {
+    case "watch":
+      return "body.ytdc-enabled.ytdc-watch-mode";
+    case "feed":
+      return "body.ytdc-enabled.ytdc-feed-mode";
+    case "search":
+      return "body.ytdc-enabled.ytdc-search-mode";
+    default:
+      return "body.ytdc-enabled";
+  }
+}
+
+// Turns the declarative list above into plain CSS. Each rule becomes one
+// "selector, selector, selector { display: none !important }" block, so a
+// rule whose selectors have all gone stale just contributes a rule that
+// matches nothing — never a script error. A rule's "scope" can be a single
+// scope name or an array of them (e.g. a rule that applies on both the feed
+// and search results), in which case every scope's prefix is combined with
+// every selector. Rules with no selectors ("js" rules) are skipped.
+function ytdcBuildCSS(rules) {
+  return rules
+    .filter((rule) => rule.selectors && rule.selectors.length)
+    .map((rule) => {
+      const scopes = Array.isArray(rule.scope) ? rule.scope : [rule.scope];
+      const prefixes = scopes.map(ytdcScopePrefix);
+      const combined = prefixes
+        .flatMap((prefix) => rule.selectors.map((selector) => `${prefix} ${selector}`))
+        .join(",\n");
+      return `/* ${rule.label} */\n${combined} {\n  display: none !important;\n}`;
+    })
+    .join("\n\n");
+}
+
+// Single place that decides whether a rule is active, since the storage shape
+// differs between opt-out rules (the default: listed = off) and opt-in
+// defaultOff rules (listed = on). Both popup.js and content.js go through
+// this so the two can't drift apart.
+function ytdcIsRuleEnabled(rule, disabledIds, enabledIds) {
+  return rule.defaultOff ? enabledIds.has(rule.id) : !disabledIds.has(rule.id);
+}
+
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { YTDC_RULES };
+  module.exports = {
+    YTDC_RULES,
+    YTDC_SUBSCRIPTIONS_PATH,
+    ytdcIsRuleEnabled,
+    ytdcScopePrefix,
+    ytdcBuildCSS,
+  };
 }

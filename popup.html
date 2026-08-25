@@ -105,6 +105,42 @@
       header input:checked + .slider::before {
         transform: translateX(18px);
       }
+      #rule-search {
+        width: 100%;
+        margin-top: 10px;
+        padding: 6px 8px;
+        font-size: 12.5px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        outline: none;
+        font-family: inherit;
+      }
+      #rule-search:focus {
+        border-color: #cc0000;
+      }
+      .rule-row.hidden,
+      .group-title.hidden {
+        display: none;
+      }
+      .no-results {
+        padding: 14px;
+        font-size: 12.5px;
+        color: #888;
+        text-align: center;
+      }
+      #rule-status {
+        font-size: 10.5px;
+        line-height: 1.35;
+        color: #999;
+        margin-top: 8px;
+      }
+      #rule-status:empty {
+        display: none;
+      }
+      #rule-status.warn {
+        color: #b25000;
+        cursor: help;
+      }
     </style>
   </head>
   <body>
@@ -116,6 +152,8 @@
           <span class="slider"></span>
         </label>
       </div>
+      <input type="text" id="rule-search" placeholder="Search settings..." autocomplete="off" />
+      <div id="rule-status"></div>
     </header>
     <main id="rule-list"></main>
     <script src="rules.js"></script>

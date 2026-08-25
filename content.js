@@ -1,54 +1,42 @@
 (function () {
   const STORAGE_KEY = "ytdcEnabled";
   const DISABLED_RULES_KEY = "ytdcDisabledRules";
+  const ENABLED_RULES_KEY = "ytdcEnabledRules";
   const STYLE_ID = "ytdc-generated-style";
 
-  function scopePrefix(scope) {
-    switch (scope) {
-      case "watch":
-        return "body.ytdc-enabled.ytdc-watch-mode";
-      case "feed":
-        return "body.ytdc-enabled.ytdc-feed-mode";
-      case "search":
-        return "body.ytdc-enabled.ytdc-search-mode";
-      default:
-        return "body.ytdc-enabled";
-    }
+  // Settings live in storage.sync so they follow the user between machines;
+  // there is nothing device-specific about which rules are on. storage.sync
+  // needs no permission beyond the "storage" one already declared.
+  const store = chrome.storage.sync;
+
+  let disabledIds = new Set();
+  let enabledIds = new Set();
+
+  function allRules() {
+    return typeof YTDC_RULES !== "undefined" ? YTDC_RULES : [];
   }
 
-  // Turns rules.js's declarative list into plain CSS. Each rule becomes one
-  // "selector, selector, selector { display: none !important }" block, so a
-  // rule whose selectors have all gone stale just contributes a rule that
-  // matches nothing — never a script error. A rule's "scope" can be a single
-  // scope name or an array of them (e.g. a rule that applies on both the
-  // feed and search results), in which case every scope's prefix is
-  // combined with every selector.
-  function buildCSS(rules) {
-    return rules
-      .map((rule) => {
-        const scopes = Array.isArray(rule.scope) ? rule.scope : [rule.scope];
-        const prefixes = scopes.map(scopePrefix);
-        const combined = prefixes
-          .flatMap((prefix) => rule.selectors.map((selector) => `${prefix} ${selector}`))
-          .join(",\n");
-        return `/* ${rule.label} */\n${combined} {\n  display: none !important;\n}`;
-      })
-      .join("\n\n");
+  function isEnabled(ruleId) {
+    const rule = allRules().find((r) => r.id === ruleId);
+    if (!rule) return false;
+    return ytdcIsRuleEnabled(rule, disabledIds, enabledIds);
+  }
+
+  function activeRules() {
+    return allRules().filter((rule) => ytdcIsRuleEnabled(rule, disabledIds, enabledIds));
   }
 
   // Rebuilt (not just injected once) because which rules are active can
   // change at runtime via the popup's per-feature toggles.
-  function renderGeneratedStyles(disabledIds) {
+  function renderGeneratedStyles() {
     try {
-      const allRules = typeof YTDC_RULES !== "undefined" ? YTDC_RULES : [];
-      const activeRules = allRules.filter((rule) => !disabledIds.has(rule.id));
       let style = document.getElementById(STYLE_ID);
       if (!style) {
         style = document.createElement("style");
         style.id = STYLE_ID;
         (document.head || document.documentElement).appendChild(style);
       }
-      style.textContent = buildCSS(activeRules);
+      style.textContent = ytdcBuildCSS(activeRules());
     } catch (err) {
       console.debug("[ytdc] failed to render generated styles", err);
     }
@@ -60,16 +48,21 @@
   // hidden). Those fixes are gated in styles.css on "not(.ytdc-off-<id>)",
   // so every rule's disabled state is reflected as a body class regardless
   // of whether that particular rule has a layout fix depending on it.
-  function applyDisabledRuleClasses(disabledIds) {
-    const allRules = typeof YTDC_RULES !== "undefined" ? YTDC_RULES : [];
-    for (const rule of allRules) {
-      document.body.classList.toggle(`ytdc-off-${rule.id}`, disabledIds.has(rule.id));
+  function applyDisabledRuleClasses() {
+    for (const rule of allRules()) {
+      const on = ytdcIsRuleEnabled(rule, disabledIds, enabledIds);
+      document.body.classList.toggle(`ytdc-off-${rule.id}`, !on);
+      document.body.classList.toggle(`ytdc-on-${rule.id}`, on);
     }
+  }
+
+  function isHomePage() {
+    return location.pathname === "/";
   }
 
   function isFeedPage() {
     const p = location.pathname;
-    return p === "/" || p === "/feed/subscriptions";
+    return p === "/" || p === YTDC_SUBSCRIPTIONS_PATH;
   }
 
   function isWatchPage() {
@@ -78,6 +71,14 @@
 
   function isSearchPage() {
     return location.pathname === "/results";
+  }
+
+  function scopesForCurrentPage() {
+    const scopes = ["global"];
+    if (isFeedPage()) scopes.push("feed");
+    if (isWatchPage()) scopes.push("watch");
+    if (isSearchPage()) scopes.push("search");
+    return scopes;
   }
 
   function applyModeClasses() {
@@ -90,6 +91,68 @@
     document.body.classList.toggle("ytdc-enabled", enabled);
     document.documentElement.classList.toggle("ytdc-enabled", enabled);
   }
+
+  // ---------------------------------------------------------------------
+  // "home-redirect-subscriptions" (see rules.js) — the one rule needing JS.
+  // ---------------------------------------------------------------------
+
+  // location.replace rather than assign so the home feed doesn't sit in
+  // history as a page the back button returns to (which would bounce
+  // straight back here and trap the user).
+  function redirectHomeIfEnabled() {
+    if (!isHomePage()) return;
+    // The master toggle wins: turning the extension off must give back a
+    // plain YouTube, redirect included.
+    if (!document.documentElement.classList.contains("ytdc-enabled")) return;
+    if (!isEnabled("home-redirect-subscriptions")) return;
+    location.replace(YTDC_SUBSCRIPTIONS_PATH);
+  }
+
+  // ---------------------------------------------------------------------
+  // Staleness check.
+  //
+  // Every rule here targets YouTube's internal component names, which get
+  // renamed without notice. A stale selector matches nothing and fails
+  // silently by design — safe, but invisible, so a rule can quietly stop
+  // working for months. This counts what each active rule actually matches
+  // on the current page and reports the ones matching nothing at all, which
+  // the popup surfaces. Only rules whose scope covers the current page are
+  // considered: a watch-page rule matching nothing on the feed is correct,
+  // not stale.
+  // ---------------------------------------------------------------------
+  function stalenessReport() {
+    const scopes = scopesForCurrentPage();
+    const checked = [];
+    const stale = [];
+
+    for (const rule of activeRules()) {
+      if (rule.js || !rule.selectors || !rule.selectors.length) continue;
+      const ruleScopes = Array.isArray(rule.scope) ? rule.scope : [rule.scope];
+      if (!ruleScopes.some((scope) => scopes.includes(scope))) continue;
+
+      let matches = 0;
+      for (const selector of rule.selectors) {
+        try {
+          matches += document.querySelectorAll(selector).length;
+        } catch (err) {
+          // An invalid selector (e.g. ":has()" on an old browser) is itself
+          // a defect worth surfacing, so treat it as matching nothing.
+          console.debug("[ytdc] bad selector", selector, err);
+        }
+      }
+      checked.push(rule.id);
+      if (matches === 0) stale.push({ id: rule.id, label: rule.label });
+    }
+
+    return { page: location.pathname, checkedCount: checked.length, stale };
+  }
+
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if (message && message.type === "ytdc-staleness") {
+      sendResponse(stalenessReport());
+    }
+    return false;
+  });
 
   // YouTube's feed loads more videos via its own IntersectionObserver on a
   // sentinel element near the bottom of the loaded list, firing a network
@@ -124,32 +187,63 @@
     scheduleScrollNudge();
   }
 
+  function applyAll() {
+    applyDisabledRuleClasses();
+    renderGeneratedStyles();
+    redirectHomeIfEnabled();
+  }
+
+  const KEYS = [STORAGE_KEY, DISABLED_RULES_KEY, ENABLED_RULES_KEY];
+
+  // Settings used to live in storage.local. Without this, upgrading would
+  // silently reset every toggle back to defaults. Copies the old values over
+  // once, only when sync holds nothing yet, then leaves the local copy alone
+  // (harmless, and a downgrade still finds it).
+  function loadSettings(done) {
+    store.get(KEYS, (synced) => {
+      const hasSynced = KEYS.some((key) => key in synced);
+      if (hasSynced) return done(synced);
+
+      chrome.storage.local.get(KEYS, (local) => {
+        if (!KEYS.some((key) => key in local)) return done(synced);
+        store.set(local, () => done(local));
+      });
+    });
+  }
+
   function init() {
     applyModeClasses();
 
-    chrome.storage.local.get([STORAGE_KEY, DISABLED_RULES_KEY], (result) => {
+    loadSettings((result) => {
       applyEnabledClass(result[STORAGE_KEY] !== false);
-      const disabledIds = new Set(result[DISABLED_RULES_KEY] || []);
-      applyDisabledRuleClasses(disabledIds);
-      renderGeneratedStyles(disabledIds);
+      disabledIds = new Set(result[DISABLED_RULES_KEY] || []);
+      enabledIds = new Set(result[ENABLED_RULES_KEY] || []);
+      applyAll();
     });
 
     window.addEventListener("scroll", onFeedScroll, { passive: true });
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== "local") return;
+    if (area !== "sync") return;
     if (STORAGE_KEY in changes) {
       applyEnabledClass(changes[STORAGE_KEY].newValue !== false);
     }
-    if (DISABLED_RULES_KEY in changes) {
-      const disabledIds = new Set(changes[DISABLED_RULES_KEY].newValue || []);
-      applyDisabledRuleClasses(disabledIds);
-      renderGeneratedStyles(disabledIds);
+    if (DISABLED_RULES_KEY in changes || ENABLED_RULES_KEY in changes) {
+      if (DISABLED_RULES_KEY in changes) {
+        disabledIds = new Set(changes[DISABLED_RULES_KEY].newValue || []);
+      }
+      if (ENABLED_RULES_KEY in changes) {
+        enabledIds = new Set(changes[ENABLED_RULES_KEY].newValue || []);
+      }
+      applyAll();
     }
   });
 
-  document.addEventListener("yt-navigate-finish", applyModeClasses);
+  document.addEventListener("yt-navigate-finish", () => {
+    applyModeClasses();
+    redirectHomeIfEnabled();
+  });
 
   if (document.body) {
     init();
