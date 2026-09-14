@@ -12,9 +12,28 @@ opt-in ones, plus a master switch.
 
 Unpacked, from source:
 
+### Chrome
+
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked** and pick this directory.
 3. Open YouTube. Click the extension icon for the settings popup.
+
+### Firefox
+
+The extension source is shared between browsers; only the manifest differs
+(`manifest.firefox.json` instead of `manifest.json`), so it needs a
+`manifest.json` in place to load.
+
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on…** and pick `manifest.firefox.json` in this
+   directory.
+3. Open YouTube. Click the extension icon for the settings popup.
+
+Temporary add-ons are removed when Firefox closes — reload them each session.
+For a permanent install, [sign the extension through
+AMO](https://extensionworkshop.com/documentation/publish/submitting-an-add-on/)
+using `manifest.firefox.json`, after replacing the placeholder
+`browser_specific_settings.gecko.id` with your own.
 
 There's no build step — the files ship as they are.
 

@@ -4,10 +4,19 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A Manifest V3 Chrome extension ("YouTube Declutter") that hides YouTube's
+A Manifest V3 extension ("YouTube Declutter") that hides YouTube's
 algorithmic surfaces — recommendation shelves, Shorts, thumbnails, view
 counts, comments. No build step: the source files in this directory are the
 extension. Load via `chrome://extensions` → Developer mode → Load unpacked.
+
+Ships two manifests sharing one source tree: `manifest.json` (Chrome) and
+`manifest.firefox.json` (Firefox — adds `browser_specific_settings`). All
+`.js`/`.css` sources are identical across both; nothing here uses `browser.*`
+or a polyfill because Firefox's WebExtensions implementation aliases the
+callback-style `chrome.*` APIs this codebase already uses (`storage`, `tabs`,
+`runtime`) — no branching needed. If a future change needs an API Firefox
+doesn't alias this way, revisit that assumption rather than assuming
+`chrome.*` still works untested.
 
 ## Commands
 
