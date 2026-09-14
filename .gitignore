@@ -12,7 +12,8 @@ node_modules/
 dist/
 *.log
 
-# Packed extension files (don't commit built zips/crx)
+# Packed extension files (don't commit built zips/crx/xpi)
 *.zip
 *.crx
+*.xpi
 *.pem
