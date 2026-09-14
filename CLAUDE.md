@@ -18,6 +18,17 @@ callback-style `chrome.*` APIs this codebase already uses (`storage`, `tabs`,
 doesn't alias this way, revisit that assumption rather than assuming
 `chrome.*` still works untested.
 
+**Keep Chrome and Firefox in sync.** `rules.js`, `content.js`, `popup.js`,
+`popup.html`, and `styles.css` are shared verbatim between both manifests —
+there is no per-browser branch anywhere in them. A selector fix, a new rule,
+or a bug fix therefore always applies to both browsers at once; never patch
+one manifest's behavior by forking a shared source file. Only
+`manifest.json` / `manifest.firefox.json` are allowed to diverge, and only
+for genuinely browser-specific manifest keys (e.g.
+`browser_specific_settings`). After changing shared source, rebuild the
+Firefox package with `./build-firefox.sh` and reload the unpacked Chrome
+extension so both are verified against the same change before committing.
+
 ## Commands
 
 ```bash
